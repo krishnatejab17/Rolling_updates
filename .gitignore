@@ -1,0 +1,46 @@
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+.kube/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies
+vendor/
+node_modules/
+
+# Build artifacts
+*.log
+*.out
+dist/
+build/
+
+# Environment variables
+.env
+.env.*
+*.env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Helm
+charts/*/charts/
+charts/*/requirements.lock
+*.tgz
+
+# Misc
+*.bak
+*.tmp
+*~

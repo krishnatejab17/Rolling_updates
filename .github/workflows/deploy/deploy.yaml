@@ -1,0 +1,77 @@
+name: Deploy to ECS with Rolling Updates
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ACCOUNT_ID: 828411126532
+  ECR_REPOSITORY: rolling-demo
+  ECS_CLUSTER: rolling-demo-cluster
+  ECS_SERVICE: rolling-demo-service
+  CONTAINER_NAME: app
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write   # REQUIRED for OIDC
+      contents: read
+
+    steps:
+      # 1️⃣ Checkout code
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      # 2️⃣ Assume IAM Role using OIDC
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::828411126532:role/github-actions-ecs-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 3️⃣ Login to Amazon ECR
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # 4️⃣ Build and Push Docker Image
+      - name: Build and push Docker image
+        id: build-image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          IMAGE_URI=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${IMAGE_TAG}
+
+          docker build -t $IMAGE_URI .
+          docker push $IMAGE_URI
+
+          echo "image=$IMAGE_URI" >> $GITHUB_OUTPUT
+
+      # 5️⃣ Get current ECS task definition
+      - name: Download current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition ${ECS_SERVICE} \
+            --query taskDefinition \
+            > task-def.json
+
+      # 6️⃣ Replace image in task definition
+      - name: Render new task definition
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.build-image.outputs.image }}
+
+      # 7️⃣ Deploy new task definition (ROLLING UPDATE 🔥)
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: task-def.json
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
