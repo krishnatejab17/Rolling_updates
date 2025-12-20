@@ -15,19 +15,18 @@ env:
 
 jobs:
   deploy:
-    name: Build and Deploy
     runs-on: ubuntu-latest
 
     permissions:
-      id-token: write   # REQUIRED for OIDC
+      id-token: write
       contents: read
 
     steps:
-      # 1️⃣ Checkout code
+      # 1️⃣ Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
 
-      # 2️⃣ Assume IAM Role using OIDC
+      # 2️⃣ Configure AWS credentials using OIDC
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -38,7 +37,7 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      # 4️⃣ Build and Push Docker Image
+      # 4️⃣ Build and push Docker image
       - name: Build and push Docker image
         id: build-image
         env:
@@ -49,26 +48,37 @@ jobs:
           docker build -t $IMAGE_URI .
           docker push $IMAGE_URI
 
-          echo "image=$IMAGE_URI" >> $GITHUB_OUTPUT
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
 
-      # 5️⃣ Get current ECS task definition
-      - name: Download current task definition
+      # 5️⃣ Get current task definition ARN from ECS service
+      - name: Get current task definition ARN
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services \
+            --cluster ${ECS_CLUSTER} \
+            --services ${ECS_SERVICE} \
+            --query "services[0].taskDefinition" \
+            --output text)
+
+          echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> $GITHUB_ENV
+
+      # 6️⃣ Download current task definition
+      - name: Download task definition
         run: |
           aws ecs describe-task-definition \
-            --task-definition ${ECS_SERVICE} \
+            --task-definition $TASK_DEF_ARN \
             --query taskDefinition \
             > task-def.json
 
-      # 6️⃣ Replace image in task definition
+      # 7️⃣ Render new task definition with new image
       - name: Render new task definition
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-def.json
           container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ steps.build-image.outputs.image }}
+          image: ${{ env.IMAGE_URI }}
 
-      # 7️⃣ Deploy new task definition (ROLLING UPDATE 🔥)
-      - name: Deploy to ECS
+      # 8️⃣ Deploy to ECS (ROLLING UPDATE 🔥)
+      - name: Deploy to ECS service
         uses: aws-actions/amazon-ecs-deploy-task-definition@v1
         with:
           task-definition: task-def.json
