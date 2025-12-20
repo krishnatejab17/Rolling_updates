@@ -21,15 +21,6 @@ resource "aws_ecs_task_definition" "app" {
           containerPort = 5000
         }
       ]
-
-      logConfiguration = {
-        logDriver = "awslogs"
-        options = {
-          awslogs-group         = "/ecs/rolling-demo"
-          awslogs-region        = "us-east-1"
-          awslogs-stream-prefix = "ecs"
-        }
-      }
     }
   ])
 }
@@ -57,3 +48,6 @@ resource "aws_ecs_service" "app" {
   deployment_minimum_healthy_percent = 50
   deployment_maximum_percent         = 200
 }
+
+
+############################################
