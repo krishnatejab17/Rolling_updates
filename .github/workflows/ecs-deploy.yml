@@ -9,7 +9,7 @@ env:
   AWS_REGION: us-east-1
   AWS_ACCOUNT_ID: 828411126532
   ECR_REPOSITORY: rolling-demo
-  ECS_CLUSTER: rolling-demo-cluster
+  ECS_CLUSTER: rolling-demo-prod-cluster
   ECS_SERVICE: rolling-demo-service
   CONTAINER_NAME: app
 
